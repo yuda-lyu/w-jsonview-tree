@@ -1,11 +1,11 @@
 {
   "name": "w-jsonview-tree",
-  "version": "1.0.54",
+  "version": "1.0.55",
   "description": "於網頁元素內以可展開收合之樹狀展示JSON資料",
   "main": "dist/w-jsonview-tree.umd.js",
   "dependencies": {},
   "devDependencies": {
-    "w-package-tools": "^1.1.39"
+    "w-package-tools": "^1.1.40"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
