@@ -1,5 +1,5 @@
 import assert from 'assert/strict'
-import { WJsonviewTree, createElement, rows, visibleRows, clickRow, view } from './tools/viewKit.mjs'
+import { WJsonviewTree, NS_HTML, createDocument, createElement, rows, visibleRows, clickRow, clickText, view } from './tools/viewKit.mjs'
 
 
 //rows之格式見tools/viewKit.mjs: 'v'展開、'>'收合、'-'不可展開, 縮排為層數
@@ -284,6 +284,99 @@ describe('WJsonviewTree', function() {
         it('should show Date, RegExp, Map, Set and Error as objects without content', function() {
             let data = [new Date(0), /a/, new Map([['k', 1]]), new Set([1]), new Error('e')]
             assert.deepEqual(view(data), ['v|array|[5]', '  v|0|{0}', '  v|1|{0}', '  v|2|{0}', '  v|3|{0}', '  v|4|{0}'])
+        })
+
+    })
+
+    describe('元素所在之文件(R8)', function() {
+
+        let data = { a: { b: 1 }, c: 'x' }
+        let all = ['v|object|{2}', '  v|a|{1}', '    -|b|:|1', '  -|c|:|x']
+
+        //genRoot, 於另一份文件(例如iframe)建立元素, optDoc見tools/fakeDom.mjs之createDocument
+        let genRoot = (optDoc) => createDocument(optDoc).createElementNS(NS_HTML, 'div')
+
+        it('should create the rows with the document of the element', function() {
+            let root = genRoot()
+            let n = document.created.length
+            WJsonviewTree(data, root, { expanded: true })
+            assert.deepEqual(visibleRows(root), all)
+            assert.equal(document.created.length, n)
+        })
+
+        it('should create an i element for the icon and div elements for the others', function() {
+            let root = genRoot()
+            WJsonviewTree(data, root)
+            root.ownerDocument.created.forEach((el) => {
+                assert.equal(el.tagName, el.classList.contains('wicon') ? 'I' : 'DIV')
+            })
+        })
+
+        it('should create HTML elements when the document of the element is not an HTML document', function() {
+            let root = genRoot({ html: false })
+            WJsonviewTree(data, root, { expanded: true })
+            assert.deepEqual(visibleRows(root), all)
+            root.ownerDocument.created.forEach((el) => {
+                assert.equal(el.namespaceURI, NS_HTML)
+            })
+        })
+
+        it('should replace the content of the element in a page that requires trusted types', function() {
+            let root = genRoot({ trustedTypes: true })
+            root.appendChild(root.ownerDocument.createElement('p'))
+            WJsonviewTree(data, root, { expanded: true })
+            assert.deepEqual(visibleRows(root), all)
+        })
+
+        it('should indent the rows in a page that does not allow inline styles', function() {
+            let root = genRoot({ styled: false, inlineStyle: false })
+            WJsonviewTree(data, root, { expanded: true })
+            assert.deepEqual(visibleRows(root), all)
+        })
+
+        it('should show only the top row by default where the stylesheet is not loaded', function() {
+            let root = genRoot({ styled: false })
+            WJsonviewTree(data, root)
+            assert.deepEqual(visibleRows(root), ['>|object|{2}'])
+        })
+
+        it('should expand and collapse by clicking the text of a row where the stylesheet is not loaded', function() {
+            let root = genRoot({ styled: false })
+            WJsonviewTree(data, root)
+            clickText(root, 0)
+            assert.deepEqual(visibleRows(root), ['v|object|{2}', '  >|a|{1}', '  -|c|:|x'])
+            clickText(root, 1)
+            assert.deepEqual(visibleRows(root), all)
+            clickText(root, 3)
+            assert.deepEqual(visibleRows(root), all)
+            clickText(root, 0)
+            assert.deepEqual(visibleRows(root), ['>|object|{2}'])
+            clickText(root, 0)
+            assert.deepEqual(visibleRows(root), all)
+        })
+
+        it('should switch a row once for a click on its icon where the stylesheet is not loaded', function() {
+            let root = genRoot({ styled: false })
+            WJsonviewTree(data, root)
+            clickRow(root, 0)
+            assert.deepEqual(visibleRows(root), ['v|object|{2}', '  >|a|{1}', '  -|c|:|x'])
+            clickRow(root, 0)
+            assert.deepEqual(visibleRows(root), ['>|object|{2}'])
+        })
+
+        it('should not switch a row by clicking its text where the stylesheet is loaded', function() {
+            let root = genRoot()
+            WJsonviewTree(data, root)
+            clickText(root, 0)
+            assert.deepEqual(visibleRows(root), ['>|object|{2}'])
+        })
+
+        it('should not switch a row by clicking its text when the icon is hidden by the page', function() {
+            let root = genRoot({ styled: false })
+            WJsonviewTree(data, root)
+            root.children[0].querySelector('.wjv-caret-icon').getClientRects = () => []
+            clickText(root, 0)
+            assert.deepEqual(visibleRows(root), ['>|object|{2}'])
         })
 
     })

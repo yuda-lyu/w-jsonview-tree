@@ -13,6 +13,7 @@
 | R5 | 非 JSON 資料之界限(刻意不做) | 同檔〈非JSON資料之界限〉 |
 | R6 | README 之範例須可照抄執行 | `unit-readme` |
 | R7 | 測試之載入方式與假 DOM | `test/tools/viewKit.mjs`、`test/tools/fakeDom.mjs` |
+| R8 | 元素所在之文件:以其建立各列、展開收合不只靠樣式檔、不以字串指派 HTML | `unit-WJsonviewTree`〈元素所在之文件〉 |
 
 盤點指令皆於套件根執行.
 
@@ -38,7 +39,7 @@
 4. 循環參照以祖先集合判定:只有自己包含自己者才算,同一物件於多處重複出現者照常完整顯示.
 5. 循環參照為拋錯,不以標記顯示:互相參照之物件(元件實例等)以標記顯示時,每一條不重複之路徑都會展開,列數可達指數量級而使頁面停止回應.
 
-- 盤點:`git grep -nE "rootElem\.|throw new Error" -- src/*.mjs`,共 5 處:拋錯 2 處,更動元素 3 處(清空、加類別、放入)且相連於 `Init` 之末(已套).
+- 盤點:`git grep -nE "rootElem\.|throw new Error" -- src/*.mjs`,共 6 處:拋錯 2 處,更動元素 3 處(清空、加類別、放入)且相連於 `Init` 之末(已套),另 1 處為讀取所在之文件(R8).
 
 ## R4 每個鍵只讀取一次
 
@@ -65,7 +66,20 @@ README 內呼叫本套件之程式碼區塊,由 `unit-readme` 逐段實跑.增�
 ## R7 測試之載入方式與假 DOM
 
 1. 原始碼首行匯入 css 而 Node.js 不認得,測試一律經 `test/tools/viewKit.mjs` 載入(以 `registerHooks` 將 css 換為空模組).
-2. 假 DOM 只看類別,不含樣式、排版與 HTML 解析.改動樣式或隱藏之作法時,另以建置產物於真瀏覽器確認:隱藏之列不可見、點選有作用、其他框架之元素可用.
+2. 假 DOM 不含樣式、排版與 HTML 解析,只以 `createDocument` 之選項表示有無載入樣式、是否啟用 Trusted Types、是否為 HTML 文件.改動樣式、隱藏或點選之作法時,另以建置產物於真瀏覽器確認:一般頁面、iframe 與 Shadow DOM(有無載入樣式各一)、啟用 Trusted Types 之頁面,各驗隱藏之列不可見、以滑鼠點選有作用.
+
+## R8 元素所在之文件
+
+`rootElem` 可在 iframe 或 Shadow DOM 內,該處不一定載入本套件之樣式.
+
+1. 各列由 `rootElem.ownerDocument` 建立,並以 `createElementNS` 給定 HTML 命名空間:該文件不是 HTML(例如 SVG)時,`createElement` 建立者不是 HTML 元素,`hidden` 與 `innerText` 皆無作用.
+2. 隱藏之列同時加類別 `wjv-json-hide` 與 `hidden` 屬性.類別供樣式檔(含使用端之覆寫)使用;`hidden` 供沒有樣式時使用,有樣式時由 `.wjv-line` 之 `display` 蓋過而不影響外觀.不用行內 `display`,因其優先於使用端之覆寫.
+3. 沒有樣式時圖示高度為 0 而點不到,改由點選該列切換;圖示有高度,或被頁面隱藏(沒有方框)時,仍只由圖示切換.只做第 2 點而不做本點者,預設只剩頂層一列且無法展開.
+4. 不以字串指派 HTML(`innerHTML` 等),清空用 `textContent`:啟用 Trusted Types 之頁面會拒絕.
+5. 不代使用端把樣式載入 iframe 或 Shadow DOM,由使用端自行載入(README〈iframe 與 Shadow DOM〉).
+6. 縮排以 `style.marginLeft` 設定,不用 `setAttribute('style', …)`:頁面之 CSP 不允許行內樣式時,後者不生效而各層沒有縮排.
+
+- 盤點:`git grep -nE "createElement(NS)?\('?h|[^.]document\." -- src/*.mjs`,1 處(`createElement` 函數內之 `createElementNS`,已套);`git grep -nE "wjv-json-hide|\.hidden" -- src/*.mjs`,4 處,類別與屬性成對(已套);`git grep -nE "innerHTML|outerHTML|insertAdjacentHTML|document\.write" -- src/*.mjs`,只有 1 處註解(已套);`git grep -nE "setAttribute\('style'" -- src/*.mjs`,0 處.
 
 ## 破壞性變更紀錄
 

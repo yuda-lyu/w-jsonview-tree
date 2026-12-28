@@ -84,6 +84,11 @@ jv(data, ele, {expanded:true})
 - 第一個參數亦可為單一值(字串、數字、布林值、`null`),以單列顯示該值.字串不解析:JSON 文字請先以 `JSON.parse` 轉換.
 - `Date`、`Map`、`Set`、`RegExp`、`Error` 不是 JSON 資料,顯示為沒有內容之 `{0}`,請先轉成字串、陣列或一般物件再傳入.
 
+### iframe 與 Shadow DOM
+第二個參數可為 iframe 或 Shadow DOM 內之元素.本套件之樣式只載入於執行它之文件,因此須另於該 iframe 之文件或該 shadow root 內載入套件內之 `src/WJsonviewTree.css`.
+
+沒有載入樣式時沒有圖示與顏色,一列之各欄亦不排在同一行;展開與收合仍有作用,改為點選該列.頁面之 CSP 不允許行內樣式時相同.
+
 ### 錯誤
 下列情形拋出 `Error`,且元素之原有內容與類別不變:
 
@@ -95,6 +100,16 @@ jv(data, ele, {expanded:true})
 巢狀達數千層而超出執行環境之呼叫堆疊時,拋出執行環境之 `RangeError`,元素同樣不變.
 
 ## Breaking changes
+
+### 晚於 1.0.60
+
+| 情形 | 改前 | 改後 | 使用端該怎麼改 |
+| --- | --- | --- | --- |
+| 元素所在之文件或 Shadow DOM 沒有載入本套件之樣式 | 全部之列恆顯示,無法收合 | 與有樣式時相同,依 `expanded` 展開或收合(預設只顯示頂層一列),點選該列切換 | 要維持全部顯示者給 `expanded: true`;要有圖示與顏色者載入樣式,見〈iframe 與 Shadow DOM〉 |
+| 收合而隱藏之列 | 只有類別 `wjv-json-hide` | 另有 `hidden` 屬性 | 不必改;以整段 HTML 比對者更新期望值 |
+| 元素在 iframe 內 | 各列由執行本套件之文件建立 | 各列由元素所在之文件建立 | 不必改;以 `instanceof` 判別各列者改用該 iframe 之 `window` |
+| 頁面啟用 Trusted Types(CSP 之 `require-trusted-types-for 'script'`) | 拋出 `TypeError`,無法顯示 | 正常顯示 | 不必改 |
+| 頁面之 CSP 不允許行內樣式 | 各層沒有縮排 | 有縮排 | 不必改 |
 
 ### 晚於 1.0.59
 

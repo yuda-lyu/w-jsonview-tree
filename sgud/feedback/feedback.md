@@ -6,3 +6,5 @@
 |---|---|---|---|---|
 | 2026-12-28 | 自有套件 | w-jsonview-table | #1 與本套件 1.0.59 同形:先清空元素並加類別才產生表格,資料含循環參照時拋 `RangeError` 而元素已成空白;元素為 `null` 時為原生 `TypeError`.建議比照本帳本 R3 | `src/WJsonviewTable.mjs:73-80`,以假 DOM 實跑 |
 | 2026-12-28 | 自有套件 | w-consolelog | #2 字串、數字、布林值、函數由該套件自行放入元素,且以 HTML 解讀,含標籤之文字顯示結果與本套件(一律為文字)不同.本套件晚於 1.0.59 起可顯示頂層單一值,可改為全部交由本套件顯示 | `src/WConsolelog.mjs:19-41`;本帳本 R1 |
+| 2026-12-29 | 自有套件 | w-consolelog | #3 以 `innerHTML` 與 `insertAdjacentHTML` 指派字串,啟用 Trusted Types 之頁面會拒絕;本套件晚於 1.0.60 起已可於該類頁面使用.#2 改為全部交由本套件顯示時可一併處理 | `src/WConsolelog.mjs:37,66`,讀碼判定,未實跑 |
+| 2026-12-29 | 自有套件 | w-jsonview-table | #4 與本套件 1.0.60 同形:以 `innerHTML = ''` 清空,啟用 Trusted Types 之頁面會拒絕;各元素由執行該套件之文件建立,而非元素所在之文件.可與 #1 一併處理,比照本帳本 R8 第 1、4 點 | `src/WJsonviewTable.mjs:73`,及 `document.createElement` 6 處(98、108、182、185、255、303),讀碼判定,未實跑 |
