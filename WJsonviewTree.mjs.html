@@ -51,11 +51,14 @@
 /**
  * 前端通過元素展示Json樹狀資料，因 [Fork: {@link https://github.com/pgrabovets/json-view json-view}] 沒有加入預先展開數據功能，自己下載來修改
  *
+ * 物件與陣列以可展開收合之列顯示，其餘之值(含null)以單列顯示其值
+ *
  * @export
- * @param {Object} jsonObj 輸入Json物件
- * @param {Element} rootElem 輸入初始化元素
+ * @param {Object} jsonObj 輸入Json物件，亦可為陣列或單一值(字串不解析，直接顯示)，不可含循環參照
+ * @param {Element} rootElem 輸入初始化元素，成功時取代其原有內容
  * @param {Object} [option={}] 輸入設定物件，預設為空物件
- * @param {Boolean} [option.expanded=false] 輸入是否預先展開，預設為false
+ * @param {Boolean} [option.expanded=false] 輸入是否預先展開，非true者視為false，預設為false
+ * @throws {Error} rootElem非元素拋出Error('invalid rootElem: must be an element')，jsonObj含循環參照拋出Error('invalid jsonObj: must not contain circular references')，拋錯時皆不更動rootElem
  */
 function WJsonviewTree(jsonObj, rootElem, option = {}) {
 
@@ -73,10 +76,18 @@ function WJsonviewTree(jsonObj, rootElem, option = {}) {
      */
     function Init(jsonObj, rootElem, option) {
 
+        //check
+        if (!isEle(rootElem)) {
+            throw new Error('invalid rootElem: must be an element')
+        }
+
         //get expanded
         if (option) {
             _expanded = option['expanded'] === true
         }
+
+        //render, 先產生全部之列才更動rootElem, 使拋錯時保留原有內容
+        let elems = render(createTree(jsonObj))
 
         //clear
         rootElem.innerHTML = ''
@@ -84,10 +95,21 @@ function WJsonviewTree(jsonObj, rootElem, option = {}) {
         //add class
         rootElem.classList.add('CompCssDJsonViewTree')
 
-        //render
-        let tree = createTree(jsonObj)
-        render(tree, rootElem)
+        //append
+        elems.forEach((elem) => {
+            rootElem.appendChild(elem)
+        })
 
+    }
+
+
+    /**
+     * Return whether the value is a DOM element
+     * @param {*} ele
+     * @return {Boolean}
+     */
+    function isEle(ele) {
+        return Boolean(ele) &amp;&amp; ele.nodeType === 1
     }
 
 
@@ -214,7 +236,7 @@ function WJsonviewTree(jsonObj, rootElem, option = {}) {
             className: 'wjv-json-separator',
             content: ':'
         })
-        let valueType = ' wjv-json-' + typeof node.value
+        let valueType = ' wjv-json-' + node.type
         let valueContent = String(node.value)
         let valueElement = createElement('div', {
             className: 'wjv-json-value' + valueType,
@@ -222,7 +244,7 @@ function WJsonviewTree(jsonObj, rootElem, option = {}) {
         })
         let lineElem = createElement('div', {
             className: 'wjv-line',
-            children: [caretElem, keyElem, separatorElement, valueElement]
+            children: node.key === null ? [caretElem, valueElement] : [caretElem, keyElem, separatorElement, valueElement]
         })
         if (node.depth > 0) {
             //lineElem.style = 'margin-left: ' + node.depth * 24 + 'px;' //IE11 strict模式下無法指派, style為唯讀屬性
@@ -312,48 +334,56 @@ function WJsonviewTree(jsonObj, rootElem, option = {}) {
 
 
     /**
-     * Recursively traverse json object
-     * @param {Object} obj parsed json object
-     * @param {Object} parent of object tree
+     * Set value of a node, only object and array have children
+     * @param {Object} node
+     * @param {*} val
+     * @param {Set} ancestors objects and arrays which contain val
      */
-    function traverseObject(obj, parent) {
-        for (let key in obj) {
-            let child = createNode()
-            child.parent = parent
-            child.key = key
-            child.type = getType(obj[key])
-            child.depth = parent.depth + 1
-            child.expanded = _expanded
-
-            if (typeof obj[key] === 'object') {
-                child.children = []
-                parent.children.push(child)
-                traverseObject(obj[key], child)
-                child.elem = createExpandedElement(child)
-            }
-            else {
-                child.value = obj[key]
-                child.elem = createNotExpandedElement(child)
-                parent.children.push(child)
-            }
+    function setNodeValue(node, val, ancestors) {
+        node.type = getType(val)
+        if (node.type === 'object' || node.type === 'array') {
+            node.children = []
+            traverseObject(val, node, ancestors)
+            node.elem = createExpandedElement(node)
+        }
+        else {
+            node.value = val
+            node.elem = createNotExpandedElement(node)
         }
     }
 
 
     /**
+     * Recursively traverse json object
+     * @param {Object} obj parsed json object
+     * @param {Object} parent of object tree
+     * @param {Set} ancestors objects and arrays which contain obj
+     */
+    function traverseObject(obj, parent, ancestors) {
+        if (ancestors.has(obj)) {
+            throw new Error('invalid jsonObj: must not contain circular references')
+        }
+        ancestors.add(obj)
+        for (let key in obj) {
+            let child = createNode()
+            child.parent = parent
+            child.key = key
+            child.depth = parent.depth + 1
+            parent.children.push(child)
+            setNodeValue(child, obj[key], ancestors)
+        }
+        ancestors.delete(obj)
+    }
+
+
+    /**
      * Create root of a tree
-     * @param {Object} obj Json object
+     * @param {*} obj Json object
      * @return {Object}
      */
     function createTree(obj) {
         let tree = createNode()
-        tree.type = getType(obj)
-        tree.children = []
-        tree.expanded = _expanded
-
-        traverseObject(obj, tree)
-        tree.elem = createExpandedElement(tree)
-
+        setNodeValue(tree, obj, new Set())
         return tree
     }
 
@@ -376,15 +406,17 @@ function WJsonviewTree(jsonObj, rootElem, option = {}) {
     /**
      * Render Tree object
      * @param {Object} tree
-     * @param {String} rootElem
+     * @return {Array} elements of all lines
      */
-    function render(tree, rootElem) {
+    function render(tree) {
+        let elems = []
         traverseTree(tree, (node) => {
             if (!node.expanded) {
                 node.hideChildren()
             }
-            rootElem.appendChild(node.elem)
+            elems.push(node.elem)
         })
+        return elems
     }
 
 
@@ -406,7 +438,7 @@ export default WJsonviewTree
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 06:51:19 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 14:50:11 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
