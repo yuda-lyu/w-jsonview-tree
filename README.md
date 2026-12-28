@@ -47,7 +47,7 @@ import jv from 'w-jsonview-tree'
 let data={a1:123,b1:'xyz',c1:[1.2,3.4,'5.6',false],d1:{cid:'WK2WHS',name:'peter',unique:false}}
 let ele=document.querySelector('#id')
 
-jv(data, element, {expanded:true})
+jv(data, ele, {expanded:true})
 ```
 
 ### In a browser(UMD module):
@@ -78,6 +78,34 @@ jv(data, ele, {expanded:true})
     jv(data, document.querySelector('#view'), { expanded: true })
 </script>
 ```
+
+### 顯示規則
+- 物件與陣列可展開收合,列出子項之數量;其餘之值(含 `null`)以 `鍵 : 值` 顯示.
+- 第一個參數亦可為單一值(字串、數字、布林值、`null`),以單列顯示該值.字串不解析:JSON 文字請先以 `JSON.parse` 轉換.
+- `Date`、`Map`、`Set`、`RegExp`、`Error` 不是 JSON 資料,顯示為沒有內容之 `{0}`,請先轉成字串、陣列或一般物件再傳入.
+
+### 錯誤
+下列情形拋出 `Error`,且元素之原有內容與類別不變:
+
+| 情形 | 訊息 |
+| --- | --- |
+| 第二個參數不是元素(例如 `querySelector` 找不到而得 `null`) | `invalid rootElem: must be an element` |
+| 資料含循環參照 | `invalid jsonObj: must not contain circular references` |
+
+巢狀達數千層而超出執行環境之呼叫堆疊時,拋出執行環境之 `RangeError`,元素同樣不變.
+
+## Breaking changes
+
+### 晚於 1.0.59
+
+| 情形 | 改前 | 改後 | 使用端該怎麼改 |
+| --- | --- | --- | --- |
+| 屬性或陣列元素為 `null` | 顯示為可展開而沒有內容之列,看不到 `null` | 顯示 `鍵 : null`,不可展開,值之類別為 `wjv-json-null` | 不必改;自訂樣式者可為 `wjv-json-null` 指定顏色 |
+| 第一個參數為單一值 | 只顯示型別名稱(如 `number`)而沒有值;字串則每個字元各成一列 | 以單列顯示該值 | 不必改;原傳入 JSON 文字者先以 `JSON.parse` 轉換 |
+| 資料含循環參照 | 拋出 `RangeError`,元素已被清空 | 拋出 `Error`,訊息見〈錯誤〉,元素不變 | 以 `RangeError` 判別者改為比對訊息 |
+| 第二個參數不是元素 | 拋出 `TypeError` | 拋出 `Error`,訊息見〈錯誤〉 | 以 `TypeError` 判別者改為比對訊息 |
+| 產生畫面途中拋錯(例如資料之 getter 拋錯) | 元素已被清空並加上本套件之類別 | 元素不變 | 原以拋錯後之空白畫面表示失敗者,自行清空元素 |
+| 以 getter 提供之屬性 | 每個鍵讀取三次 | 每個鍵讀取一次 | 不必改 |
 
 ## Documentation
 To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-jsonview-tree/global.html).
