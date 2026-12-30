@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-tw">
+<head>
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+    <title>levels and lazy for w-jsonview-tree</title>
+
+    <script src="../dist/w-jsonview-tree.umd.js"></script>
+
+</head>
+<body>
+
+    <div id="app" style="display:flex; font-size:10pt; font-family:Microsoft JhengHei,Helvetica;">
+        <div id="tree1" style="margin-right:40px;"></div>
+        <div id="tree2"></div>
+    </div>
+
+    <script>
+        let jv=window['w-jsonview-tree']
+
+        //expand the first 2 levels
+        let data1={a1:123,b1:'xyz',c1:[1.2,3.4,{e1:'5.6',f1:[7,8]}],d1:{cid:'WK2WHS',owner:{name:'peter',unique:false}}}
+        jv(data1,document.querySelector('#tree1'),{expanded:2})
+
+        //about 100000 nodes and a circular reference, expand as many rows as possible within 200, the others are created when they are clicked
+        let data2={text:'line 1\n    line 2',big:5n,date:new Date(0),reg:/a  b/g,err:new Error('message'),map:new Map([['k1',1],['k2',[2,3]]]),set:new Set(['p','q'])}
+        data2.groups=Array.from({length:1000},function(v,i){
+            return Array.from({length:100},function(v,j){
+                return i*100+j
+            })
+        })
+        data2.self=data2
+        jv(data2,document.querySelector('#tree2'),{expanded:true,lazy:true,maxNodes:200})
+
+    </script>
+
+</body>
+</html>

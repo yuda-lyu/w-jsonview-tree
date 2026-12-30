@@ -20,11 +20,13 @@ let toCode = (block) => {
 
 describe('README', function() {
 
-    it('should have three examples: npm, browser and usage', function() {
-        assert.equal(blocks.length, 3)
+    it('should have five examples: npm, browser, usage, lazy and maxNodes', function() {
+        assert.equal(blocks.length, 5)
         assert.ok(blocks[0].includes(`import jv from 'w-jsonview-tree'`))
         assert.ok(blocks[1].includes(`window['w-jsonview-tree']`))
         assert.ok(blocks[2].includes('<script>'))
+        assert.ok(blocks[3].includes('{ expanded: 1, lazy: true }'))
+        assert.ok(blocks[4].includes('{ expanded: true, lazy: true, maxNodes: 200 }'))
     })
 
     blocks.forEach((block, i) => {
@@ -46,8 +48,13 @@ describe('README', function() {
 
             assert.equal(sels.length, 1)
             let r = visibleRows(root)
-            assert.equal(r.length, 12)
             assert.equal(r[0], 'v|object|{4}')
+            if (i === 3) {
+                assert.deepEqual(r.slice(1), ['  -|a1|:|123', '  -|b1|:|xyz', '  >|c1|[4]', '  >|d1|{3}'])
+                assert.equal(root.children.length, 5) //其下之列尚未建立
+                return
+            }
+            assert.equal(r.length, 12)
             assert.equal(r[11], '    -|unique|:|false')
         })
     })

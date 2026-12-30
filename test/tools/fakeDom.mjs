@@ -1,4 +1,5 @@
 //fakeDom, 供單元測試使用之最小假DOM, 只提供本套件用到之介面: createElement、createElementNS、ownerDocument、className、classList、hidden、
+//  createDocumentFragment、after(只收DocumentFragment)、
 //  textContent、innerText、innerHTML、style(只有marginLeft)、appendChild、contains、setAttribute、getAttribute、addEventListener、click(含冒泡)、
 //  querySelector(只支援單一類別)、getClientRects(只有高度)、nodeType、namespaceURI
 //比真實瀏覽器少者: 樣式與排版(只以createDocument之opt.styled表示有無載入樣式)、HTML解析(innerHTML只收空字串)
@@ -105,6 +106,22 @@ class El {
         return el
     }
 
+    //after, 只收DocumentFragment: 其內之元素依序移至本元素之後, 本元素沒有上層時同瀏覽器不做任何事
+    after(box) {
+        if (box.nodeType !== 11) {
+            throw new Error('fakeDom: after supports a document fragment only')
+        }
+        let p = this.parentNode
+        if (p === null) {
+            return
+        }
+        box.children.forEach((el) => {
+            el.parentNode = p
+        })
+        p.children = p.children.toSpliced(p.children.indexOf(this) + 1, 0, ...box.children)
+        box.children = []
+    }
+
     //頁面之CSP不允許行內樣式時, 以屬性設定之style不生效
     setAttribute(k, v) {
         this.attrs[k] = String(v)
@@ -166,7 +183,7 @@ class El {
 }
 
 
-//createDocument, 產生一份假文件, 其created為由該文件建立之元素
+//createDocument, 產生一份假文件, 其created為由該文件建立之元素, fragments為由該文件建立之DocumentFragment
 //  opt.styled: 是否已載入本套件之樣式, 預設true
 //  opt.trustedTypes: 是否啟用Trusted Types, 預設false, 啟用時指派innerHTML即拋錯
 //  opt.inlineStyle: 頁面之CSP是否允許行內樣式, 預設true, 不允許時以屬性設定之style不生效
@@ -177,6 +194,7 @@ function createDocument({ styled = true, trustedTypes = false, inlineStyle = tru
         trustedTypes,
         inlineStyle,
         created: [],
+        fragments: [],
         createElementNS(namespaceURI, tag) {
             let el = new El(tag, doc, namespaceURI)
             doc.created.push(el)
@@ -184,6 +202,12 @@ function createDocument({ styled = true, trustedTypes = false, inlineStyle = tru
         },
         createElement(tag) {
             return doc.createElementNS(html ? NS_HTML : null, tag)
+        },
+        createDocumentFragment() {
+            let box = new El('#document-fragment', doc, null)
+            box.nodeType = 11
+            doc.fragments.push(box)
+            return box
         },
     }
     return doc

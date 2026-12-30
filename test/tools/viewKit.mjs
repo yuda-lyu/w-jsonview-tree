@@ -79,8 +79,17 @@ let view = (data) => {
 }
 
 
+//loadFresh, 另載入一份本套件: 選項之警告每份只輸出一次, 測試警告者各用一份
+let nFresh = 0
+let loadFresh = async () => {
+    nFresh += 1
+    return (await import(`../../src/WJsonviewTree.mjs?fresh=${nFresh}`)).default
+}
+
+
 export {
     WJsonviewTree,
+    loadFresh,
     NS_HTML,
     createDocument,
     createElement,

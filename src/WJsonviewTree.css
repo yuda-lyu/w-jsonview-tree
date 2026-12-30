@@ -79,6 +79,13 @@
     color: #e040fb;
 }
 
+.CompCssDJsonViewTree .wjv-json-string,
+.CompCssDJsonViewTree .wjv-json-function,
+.CompCssDJsonViewTree .wjv-json-regexp,
+.CompCssDJsonViewTree .wjv-json-error {
+    white-space: pre-wrap;
+}
+
 .CompCssDJsonViewTree .wjv-json-size {
     margin-right: 4px;
     margin-left: 4px;
